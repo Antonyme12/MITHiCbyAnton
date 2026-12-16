@@ -1,0 +1,84 @@
+# MITHICbyAnton
+
+The digital twin of the MITHiC bench (LAM) and the real bench, driven by the same functions.
+
+The twin is Morisot, in numpy: an SLM corrects, a ZELDA measures the phase, a Lyot coronagraph
+puts the star out. The real bench is driven by `mithic`, the code of Raphaël Pourcelot and
+Arthur Vigan. It is not copied here: it must already be installed on the bench PC.
+
+On both, one closes the ZELDA loop, then digs a dark hole with EFC or iEFC.
+
+## Install
+
+```bash
+git clone https://github.com/Antonyme12/MITHICbyAnton.git
+cd MITHICbyAnton
+```
+
+On a new computer:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e . jupyter
+```
+
+On the bench PC, use the Python that already has `mithic`. Nothing to install: open the folder
+in VS Code and run the notebooks from it.
+
+## Start
+
+- `tutorial_onlysimu.ipynb` runs on any computer.
+- `tutorial.ipynb` runs on the bench PC: the twin and the real bench, side by side.
+
+## Simulation or bench
+
+Every function takes the bench as its first argument.
+
+```python
+bench = morisot.Bench()                    # the simulation
+bench = RealBench()                        # the real bench (morisot.real_bench)
+
+image = control.image(bench, state)
+```
+
+A `RealBench` is refused on any computer but the bench PC, because the SLM answers to any
+computer of the network. It never uses the stage of the coronagraph: the focal mask is moved by hand.
+
+On the bench, the contrast comes from a PSF taken without the focal mask (`bench.set_peak`). Its
+center may saturate: the PSF of Morisot is fitted around it. Without this image, the peak is deduced
+from the three sines of the registration, with an SLM that does what is asked (`slm_gain = 1` in
+`config.ini`).
+
+Units:
+
+- Phase maps and SLM commands are in nm of OPD, 418 × 418 px. The phase is static − command.
+- Images are in contrast, 267 × 267 px, 11.1 px per λ/D.
+- Focal coordinates u, v are in λ/D.
+
+## The code
+
+| file | content |
+|---|---|
+| `config.ini` | every number of the bench, with its source |
+| `morisot/config.py` | reads `config.ini`; `Bench`, `Offset`, `LyotOffset` |
+| `morisot/optics.py` | pupil, Fourier transforms, masks, filter, modes, phase screens |
+| `morisot/zelda.py` | the ZELDA image and its reading |
+| `morisot/coronagraph.py` | the Lyot coronagraph, the image in contrast, the dark-hole zones |
+| `morisot/cameras.py` | photon and read noise of the two cameras |
+| `morisot/control.py` | the state, the image, the ZELDA loop, the probes, EFC, iEFC, pair-wise probing |
+| `morisot/real_bench.py` | the real bench: SLM, source, science camera, ZELDA loop |
+| `morisot/registration.py` | where the star is on the camera and how the image is turned |
+| `morisot/figures.py` | the figures |
+| `morisot/quasi_static.py`, `dynamic.py` | NCPAs that evolve (need OOPAO) |
+| `morisot/zelda_target.py` | the ZELDA target computed from a simulated dark hole |
+| `morisot/hcipy_reference.py` | the same bench written with HCIPy, to compare |
+| `data/bench_command.npy` | the closed-loop command of the SLM on 04/09/2026: the static aberration of the twin |
+
+## Tests
+
+```bash
+python -m pytest
+```
+
+They need `pytest` and `pyzelda` (github.com/avigan/pyZELDA).

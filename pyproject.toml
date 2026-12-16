@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "morisot"
+version = "0.2.0"
+description = "The digital twin of MITHiC and the real bench, driven by the same functions"
+authors = [{ name = "Anton Neisius" }]
+requires-python = ">=3.7"
+dependencies = ["numpy", "scipy", "matplotlib"]
+
+[project.optional-dependencies]
+tests = ["pytest", "pyzelda"]
+hcipy = ["hcipy @ git+https://github.com/ehpor/hcipy@1634c3c915a7dc9705fb52ec0c969b0a730745bb"]
+
+[tool.setuptools]
+packages = ["morisot"]
