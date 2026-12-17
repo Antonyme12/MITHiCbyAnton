@@ -48,6 +48,56 @@ def convergence(states, names):
     plt.show()
 
 
+def radial_contrast(imgs, names, zone_=None, side=0):
+    """Plots the contrast (NI) against the distance to the star, one curve per image (coronagraph.radial_contrast).
+
+    zone_: the dark hole, to shade its radii. side: 0 reads full annuli, +1 only the side of the dark hole (u > 0).
+    A curve stops where a pixel saturates.
+    """
+    import matplotlib.pyplot as plt
+
+    figure, axis = plt.subplots(figsize=(7, 4.5))
+    _draw_profiles(axis, imgs, names, zone_, side)
+    axis.legend(fontsize=8)
+    plt.show()
+
+
+def _draw_profiles(axis, imgs, names, zone_, side):
+    """One radial profile per image on this axis, and the radii of the dark hole shaded."""
+    for img, name in zip(imgs, names):
+        radii, contrasts = coronagraph.radial_contrast(img, side=side)
+        axis.semilogy(radii, contrasts, label=name)
+    if zone_ is not None:
+        u, v = coronagraph.focal_coordinates()
+        r = np.hypot(u, v)[zone_]                                    # the radii of the pixels of the dark hole
+        axis.axvspan(r.min(), r.max(), color='c', alpha=0.12)
+    axis.set(xlabel='distance to the star (λ/D)', ylabel='mean NI', xlim=(0, config.HALF_FIELD_LD))
+    axis.grid(alpha=0.3, which='both')
+
+
+def summary(imgs, states, names, zone_):
+    """Every technique on one page. Same order and same colour in the two plots.
+
+    Left : the NI against the distance to the star, on the side of the dark hole, one curve per image.
+    Right: the mean NI in the dark hole at each iteration. states[k] is None if image k comes from no loop.
+    """
+    import matplotlib.pyplot as plt
+
+    figure, (left, right) = plt.subplots(1, 2, figsize=(14, 5))
+    _draw_profiles(left, imgs, names, zone_, side=+1)
+    for k, (state, name) in enumerate(zip(states, names)):
+        if state is None:
+            continue
+        contrasts = [line['contrast'] for line in state.history if 'contrast' in line]
+        right.semilogy(contrasts, 'o-', color=f'C{k}', label=name)
+    left.set_title('on the side of the dark hole')
+    right.set(title='in the dark hole', xlabel='iteration', ylabel='mean NI')
+    right.grid(alpha=0.3, which='both')
+    left.legend(fontsize=8)
+    right.legend(fontsize=8)
+    plt.show()
+
+
 def loop_closure(states, names):
     """Plots the rms that ZELDA reads at each iteration of its loop, one curve per state."""
     import matplotlib.pyplot as plt
