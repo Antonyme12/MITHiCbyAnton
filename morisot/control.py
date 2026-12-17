@@ -49,6 +49,10 @@ class State:
     def science_phase(self):
         return self.static - self.command + self.science
 
+    def curve(self, key):
+        """One value per iteration, from the history: 'rms_measured' (ZELDA, in nm) or 'contrast' (the dark hole)."""
+        return np.array([line[key] for line in self.history if key in line])
+
 
 def bench_command():
     """The command of the bench SLM in closed loop: command_final of loop_direct_02, 04/09."""

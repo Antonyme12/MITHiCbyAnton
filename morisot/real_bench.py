@@ -198,13 +198,15 @@ class RealBench:
         return commands, opd_maps
 
     def measure_distortion(self, exposure_ms=config.ZELDA_EXPOSURE_MS):
-        """The distortion between the SLM and the ZELDA camera, as on 20/11. Keeps it in self.distortion.
+        """The distortion between the SLM and the ZELDA camera. Keeps it in self.distortion.
 
-        A first loop of 10 iterations at 20 c/p from a flat SLM, then mithic.calibration.distortion_calibration.
+        1. a first loop of 10 iterations at 15 c/p from a flat SLM, without the distortion;
+        2. mithic.calibration.distortion_calibration, on the best flat of this loop.
+        `zelda_loop` then closes the loop again, at 75 c/p, with the matrix.
         """
         flat = np.zeros((config.N_PUP, config.N_PUP))
         _, commands = self.calibration.ncpa_compensation_loop(
-            niter=10, exptime=exposure_ms, best_flat=flat, lowpass_freq=20, correct_distortion=False, plot=False)
+            niter=10, exptime=exposure_ms, best_flat=flat, lowpass_freq=15, correct_distortion=False, plot=False)
         matrix, vector, _ = self.calibration.distortion_calibration(best_flat=commands[-1], exptime=exposure_ms,
                                                                     plot=False)
         self.distortion = (matrix, vector)
