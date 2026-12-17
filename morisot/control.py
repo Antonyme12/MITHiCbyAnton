@@ -432,7 +432,7 @@ def central_probes(side_px=16, amplitude_nm=50.0, shift_px=12):
 
 
 def estimate_field_pwp(bench, state, command, probes_, zone_, model_bench=config.Bench(), noise=None,
-                       reg_pwp=1e-2):
+                       reg_pwp=1e-2, model_static=None):
     """The complex field in the zone, estimated by pair-wise probing (Give'on et al. 2011).
 
     For each probe s, two images with the command ± s: I(c + s) − I(c − s) = 4·Re(E*·ΔE_s),
@@ -445,6 +445,8 @@ def estimate_field_pwp(bench, state, command, probes_, zone_, model_bench=config
     noise: None, or a function image → noisy image (for example
     `lambda img: cameras.science(img, rng)`), applied to each exposure.
     reg_pwp: the regularisation per pixel, relative to the median energy of the probes.
+    model_static: without the ZELDA loop, the static aberration to give to the model, in nm
+    (`initial_state(command found by ZELDA).static`). None: the model assumes a flat beam.
     probes_: `central_probes()` (push-pull at the centre of the SLM) or `probes()`.
     Returns (n_zone,) complex.
     """
@@ -458,7 +460,9 @@ def estimate_field_pwp(bench, state, command, probes_, zone_, model_bench=config
     # The fields of the probes, computed with coronagraph.field and not coronagraph.image!
     # This is the second use of this simulator: knowing the field of each probe,
     # in order to isolate the field E
-    model = np.zeros_like(command)
+    model = np.zeros_like(command)                                       # a flat beam: ZELDA has corrected it
+    if model_static is not None:
+        model = model_static - command                                   # the aberration that the model knows
     probe_fields = np.stack([(coronagraph.field(model - s, model_bench)
                               - coronagraph.field(model + s, model_bench))[zone_] / 2
                              for s in probes_], axis=1)                  # (n_zone, n_probes)
@@ -473,7 +477,7 @@ def estimate_field_pwp(bench, state, command, probes_, zone_, model_bench=config
 
 
 def real_efc(bench, state, matrix, modes, zone_, probes_, model_bench=config.Bench(), alpha=1e-2,
-             gain=config.EFC_GAIN, n_iter=10, noise=None, plot=False):
+             gain=config.EFC_GAIN, n_iter=10, noise=None, plot=False, model_static=None):
     """EFC as on the bench: the field estimated by pair-wise probing, the Jacobian of the model.
 
     matrix: the Jacobian, to compute on the model (for example `efc_jacobian(model_bench, model_state, ...)`).
@@ -481,12 +485,13 @@ def real_efc(bench, state, matrix, modes, zone_, probes_, model_bench=config.Ben
     model_bench: where the model believes the masks are (nominal by default); bench: where they are.
     Each iteration costs 2 exposures per probe. Compare with `ideal_efc` (the true field) and with
     `dig_iefc` (no model).
+    model_static: see `estimate_field_pwp`; the Jacobian must then be computed around the same static.
     plot: True saves the iterations as a gif in results/dig_real_efc.gif, a path saves it there.
     """
     inverse = reconstructor(matrix, alpha)
 
     def measure(command):
-        field = estimate_field_pwp(bench, state, command, probes_, zone_, model_bench, noise)
+        field = estimate_field_pwp(bench, state, command, probes_, zone_, model_bench, noise, model_static=model_static)
         return np.concatenate([field.real, field.imag])
     return _dig(bench, state, measure, inverse, modes, zone_, gain, n_iter, 'real_efc', plot,
                 f"alpha = {alpha}   pair-wise probing: {len(probes_)} probes   "
@@ -509,7 +514,7 @@ class CoherentLight:
 
 
 def coherent_light(bench, state, roi=(-10.0, 10.0, -10.0, 10.0), probes_=None, model_bench=config.Bench(),
-                   noise=None, min_probe=0.1):
+                   noise=None, min_probe=0.1, model_static=None):
     """The image of the current state, split into coherent and incoherent light, pixel by pixel.
 
     Pair-wise probing (`estimate_field_pwp`) gives E in each pixel of the roi;
@@ -521,6 +526,7 @@ def coherent_light(bench, state, roi=(-10.0, 10.0, -10.0, 10.0), probes_=None, m
     min_probe: a pixel is kept if two probes light it in different directions, and by more than
                `min_probe` times the median probe. Elsewhere the four maps are NaN, as where the
                camera saturates
+    model_static: see `estimate_field_pwp`
 
     "Incoherent" is what the probes do not explain: light that does not interfere with the star,
     but also speckles that move during the images, and the error of the estimate.
@@ -540,16 +546,18 @@ def coherent_light(bench, state, roi=(-10.0, 10.0, -10.0, 10.0), probes_=None, m
     total = image(bench, state, noise=noise)[zone_]
 
     # 3. the coherent field, by pair-wise probing
-    field = estimate_field_pwp(bench, state, state.command, probes_, zone_, model_bench, noise, reg_pwp=1e-6)
+    field = estimate_field_pwp(bench, state, state.command, probes_, zone_, model_bench, noise, reg_pwp=1e-6,
+                               model_static=model_static)
 
     # 4. the light that interferes with the probes, and the rest
     coherent = field.real ** 2 + field.imag ** 2              # |E|²
     incoherent = total - coherent
 
     # 5. the pixels we can trust: two probes at least must light them, in different directions
+    model = np.zeros_like(state.command) if model_static is None else model_static - state.command
     probe_fields = []
     for s in probes_:                                         # the field of each probe, from the model
-        probe_fields.append((coronagraph.field(-s, model_bench) - coronagraph.field(s, model_bench))[zone_] / 2)
+        probe_fields.append((coronagraph.field(model - s, model_bench) - coronagraph.field(model + s, model_bench))[zone_] / 2)
     best = np.zeros(len(total))                               # the best pair of probes found so far, in each pixel
     for i in range(len(probe_fields)):
         for j in range(i + 1, len(probe_fields)):

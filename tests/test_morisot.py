@@ -202,6 +202,17 @@ def test_coherent_light_of_the_twin():
     assert abs(np.nanmean(light.incoherent[zone])) < 0.02 * total[zone].mean()
 
 
+def test_efc_from_the_static_when_the_model_knows_it():
+    """Without the ZELDA loop, EFC digs if its matrix and its probes are computed around the static."""
+    bench, zone, modes = config.Bench(), coronagraph.zone(), control.control_modes()
+    first = control.initial_state(control.bench_command())
+    matrix = control.efc_jacobian(bench, first, modes, zone)
+    dug = control.real_efc(bench, first, matrix, modes, zone, control.probes(rms_nm=2), gain=0.5, n_iter=5,
+                           model_static=first.static)
+    contrasts = [line['contrast'] for line in dug.history if 'contrast' in line]
+    assert contrasts[-1] < 0.05 * contrasts[0]
+
+
 def test_full_probes_see_the_whole_square():
     """The four probes of the bench are the pair along x and the same pair along y (x and y swapped).
 
