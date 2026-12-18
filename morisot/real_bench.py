@@ -384,11 +384,16 @@ class RealBench:
         """Saves arrays in the folder of the day, outside the repository. Returns the path of the file.
 
         The file is <sessions_folder>/<year-month-day>/<hour-minute-second>_<name>.npz (config.ini).
+        A file that exists is never overwritten.
         """
         now = datetime.now()
         folder = config.SESSIONS_FOLDER / now.strftime('%Y-%m-%d')
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / (now.strftime('%H%M%S') + '_' + name + '.npz')
+        number = 2
+        while path.exists():                                    # never overwrite: the same name in the same second gets _2, _3...
+            path = folder / (now.strftime('%H%M%S') + '_' + name + '_' + str(number) + '.npz')
+            number += 1
         np.savez(str(path), **arrays)
         return path
 

@@ -98,6 +98,35 @@ def summary(imgs, states, names, zone_):
     plt.show()
 
 
+def dark_holes(holes):
+    """Plots the mean contrast of many dark holes against their outer radius.
+
+    holes: {(series, r_in, r_out): (contrast before EFC, contrast after)}.
+    One plot per series, one colour per inner radius. Dashed: before EFC. Solid: after.
+    """
+    import matplotlib.pyplot as plt
+
+    # 1. the series, in the order they were dug
+    series = []
+    for name, r_in, r_out in holes:
+        if name not in series:
+            series.append(name)
+    figure, axes = plt.subplots(1, len(series), figsize=(7 * len(series), 4.5), squeeze=False, sharey=True)
+    for axis, name in zip(axes[0], series):
+        # 2. one colour per inner radius
+        inner_radii = sorted(set(r_in for s, r_in, r_out in holes if s == name))
+        for k, inner in enumerate(inner_radii):
+            outer_radii = sorted(r_out for s, r_in, r_out in holes if s == name and r_in == inner)
+            before = [holes[(name, inner, outer)][0] for outer in outer_radii]
+            after = [holes[(name, inner, outer)][1] for outer in outer_radii]
+            axis.semilogy(outer_radii, before, '--', color=f'C{k}')
+            axis.semilogy(outer_radii, after, 'o-', color=f'C{k}', label=f'from {inner} λ/D')
+        axis.set(title=name, xlabel='outer radius of the dark hole (λ/D)', ylabel='mean contrast in the dark hole')
+        axis.grid(alpha=0.3, which='both')
+        axis.legend(fontsize=8, title='dashed: before EFC')
+    plt.show()
+
+
 def loop_closure(states, names):
     """Plots the rms that ZELDA reads at each iteration of its loop, one curve per state."""
     import matplotlib.pyplot as plt

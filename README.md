@@ -30,6 +30,7 @@ in VS Code and run the notebooks from it.
 
 - `tutorial_onlysimu.ipynb` runs on any computer.
 - `tutorial.ipynb` runs on the bench PC: the twin and the real bench, side by side.
+- `tutorial_efc_pipeline.ipynb` runs on the bench PC: one EFC dark hole after the other, from 3-6 to 6-14 λ/D.
 
 ## Simulation or bench
 
@@ -57,7 +58,7 @@ from the three sines of the registration, with an SLM that does what is asked (`
 Units:
 
 - Phase maps and SLM commands are in nm of OPD, 418 × 418 px. The phase is static − command.
-- Images are in contrast, 267 × 267 px, 11.1 px per λ/D.
+- Images are in contrast, 333 × 333 px, 11.1 px per λ/D.
 - Focal coordinates u, v are in λ/D.
 
 ## The code

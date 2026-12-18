@@ -18,7 +18,7 @@ def _screen(rms_nm, **kw):
 def test_config_ini_gives_the_bench_values():
     """config.ini gives the numbers of the bench, integers as integers."""
     assert config.LAMBDA_F_UM == pytest.approx(60.363)
-    assert (config.N_PUP, config.N_BENCH, config.N_FOCAL, config.MASK_PX) == (418, 418, 267, 128)
+    assert (config.N_PUP, config.N_BENCH, config.N_FOCAL, config.MASK_PX) == (418, 418, 333, 128)
     assert isinstance(config.N_PUP, int) and isinstance(config.NCPA_GAIN, float)
     assert config.SCIENCE_READ_E == 4.93 * 0.792
     assert config.DATA.joinpath('bench_command.npy').exists()
