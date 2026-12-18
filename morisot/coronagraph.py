@@ -102,8 +102,12 @@ def zone(r_in=config.R_IN, r_out=config.R_OUT, side=+1):
 
 
 def contrast(contrast_image, zone_):
-    """The mean contrast over the zone."""
-    return float(np.mean(contrast_image[zone_]))
+    """The mean contrast over the zone. A pixel without value (NaN: saturated on the real bench) is left out."""
+    values = contrast_image[zone_]
+    values = values[np.isfinite(values)]
+    if values.size == 0:
+        return float('nan')                                     # no pixel with a value in this zone
+    return float(np.mean(values))
 
 
 def radial_contrast(contrast_image, r_in=0.0, r_out=config.HALF_FIELD_LD, step=0.25, side=0):

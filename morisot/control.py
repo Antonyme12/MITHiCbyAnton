@@ -119,11 +119,16 @@ def image(bench, state, command=None, noise=None):
     return img if noise is None else noise(img)
 
 
-def _check(measurement):
-    """Stops if a measurement holds a pixel without value (NaN), which only happens on the real bench."""
-    if not np.all(np.isfinite(measurement)):
-        raise RuntimeError('The dark hole holds pixels without value: saturated, or outside the camera window. '
-                           'Take the dark hole with bench.clean_zone(zone), or shorten the exposure.')
+def _warn_saturation(img, zone_):
+    """Says so when pixels of the dark hole have no value (NaN) in an image of the real bench: they saturate."""
+    saturated = int(np.sum(~np.isfinite(img[zone_])))
+    if saturated > 0:
+        print(f'Warning: {saturated} pixels of the dark hole saturate: they are left out.')
+
+
+def _drop_saturated(measurement):
+    """A saturated pixel has no value (NaN): it measures nothing, so it counts for zero in the measurement."""
+    return np.where(np.isfinite(measurement), measurement, 0.0)
 
 
 def _simulation_only(bench, name):
@@ -292,6 +297,8 @@ def _dig(bench, state, measure, inverse, modes, zone_, gain, n_iter, stage, plot
     frames = []
     for iteration in range(n_iter + 1):
         img = image(bench, state, command)  # what the science camera sees
+        if iteration == 0:
+            _warn_saturation(img, zone_)  # the dark hole keeps its shape: saturated pixels are only reported
         history.append(dict(stage=stage, iteration=iteration, contrast=coronagraph.contrast(img, zone_)))  # and record it in the history
         if is_real(bench):
             print(f'{stage} iteration {iteration}: contrast {history[-1]["contrast"]:.2e}')  # one line per iteration
@@ -301,8 +308,7 @@ def _dig(bench, state, measure, inverse, modes, zone_, gain, n_iter, stage, plot
         if iteration == n_iter:
             break
         ######################################## THE COMMAND #####################################################
-        measurement = measure(command)
-        _check(measurement)
+        measurement = _drop_saturated(measure(command))
         command = _add(command, -gain * (inverse @ measurement), modes)  # reminder: _add turns the coefficients into a SLM command
         ##########################################################################################################
     if plot:
@@ -387,14 +393,15 @@ def _iefc_measurement(bench, state, command, probes_, zone_):
 
 def iefc_matrix(bench, state, modes, zone_, probes_, step_nm=2.0):
     """The iEFC matrix, measured with images: four exposures per mode and per probe."""
+    if is_real(bench):
+        _warn_saturation(image(bench, state), zone_)
     columns = []
     for k, mode in enumerate(modes):
         if is_real(bench) and k % 10 == 0:
             print(f'iEFC matrix: mode {k} of {len(modes)}')  # on the bench the matrix takes minutes
         plus = _iefc_measurement(bench, state, state.command + step_nm * mode, probes_, zone_)
         minus = _iefc_measurement(bench, state, state.command - step_nm * mode, probes_, zone_)
-        _check(plus - minus)
-        columns.append((plus - minus) / (2 * step_nm))
+        columns.append(_drop_saturated(plus - minus) / (2 * step_nm))
     return np.stack(columns, axis=1)
 
 ######################################################################################################
