@@ -18,6 +18,7 @@ Morisot runs on any computer.
     zone = bench.clean_zone(coronagraph.zone())     # the dark hole, without the pixels that saturate
     img = control.image(bench, state)               # contrast, on the grid of Morisot
     bench.save('image', image=img)                  # in the folder of the day
+    bench.align()                                   # the live window, to align by eye, at any time
     bench.close()                                   # always, at the end
 
 Only one program can hold the cameras: close the GUI before, and call `close()` before
@@ -115,6 +116,18 @@ class RealBench:
         mean, _ = self._acquire(n_average)
         return mean
 
+    def live_image(self, exposure_ms):
+        """One frame of the window at another exposure, in ADU: to look at the camera while aligning (gui.py).
+
+        The exposure of the bench comes back afterwards: its dark stays valid.
+        """
+        self.camera.exptime = int(exposure_ms)
+        try:
+            image, _ = self._acquire(1)
+        finally:
+            self.camera.exptime = self.exposure_ms              # back to the exposure of the bench
+        return image
+
     def take_dark(self, n_average=None):
         """The dark of the present exposure and window: source off, one image, source on. Keeps it in self.dark."""
         self.source.off()
@@ -174,6 +187,34 @@ class RealBench:
         self.slm.apply_opd(command_nm)
         self.command = command_nm
         time.sleep(config.SLM_SETTLE_S)
+
+    # ------------------------------------------------------------- to align by eye
+    def align(self):
+        """Opens the live window (align.py): the two cameras and the ZELDA mask. Waits until it is closed."""
+        from . import align                                     # Qt is needed only here
+        align.open_window(self)
+
+    def zelda_image(self, exposure_ms=config.ZELDA_EXPOSURE_MS):
+        """One frame of the ZELDA camera, in ADU: the pupil seen through the ZELDA mask."""
+        camera = self.control.zelda_cam                         # connected the first time it is used
+        camera.exptime = exposure_ms
+        camera.nframes = 1
+        data = camera.acquisition()
+        if data is None or np.size(data) == 0:
+            raise RuntimeError('The ZELDA camera returned no image: is another program (the GUI) using it?')
+        data = np.asarray(data, dtype=float)
+        if data.ndim == 3:
+            data = data.mean(axis=0)
+        return data
+
+    def move_zelda(self, dx_mm=0.0, dy_mm=0.0):
+        """Moves the ZELDA mask by (dx_mm, dy_mm). Returns its position (x, y, z), in mm."""
+        stage = self.control.zelda                              # connected the first time it is used: nothing moves
+        if dx_mm != 0:
+            stage.xpos += dx_mm
+        if dy_mm != 0:
+            stage.ypos += dy_mm
+        return tuple(stage.pos)
 
     # ----------------------------------------------------------------- the ZELDA loop
     def zelda_loop(self, command_nm, n_iter=config.NCPA_N_ITER, gain=config.NCPA_GAIN, low_pass=config.NCPA_LOW_PASS,

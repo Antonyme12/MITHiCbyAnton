@@ -45,6 +45,10 @@ image = control.image(bench, state)
 A `RealBench` is refused on any computer but the bench PC, because the SLM answers to any
 computer of the network. It never uses the stage of the coronagraph: the focal mask is moved by hand.
 
+`bench.align()` opens a window with the ZELDA camera and the science camera live, their exposures,
+and the motors of the ZELDA mask. The notebook waits until it is closed. The exposure of the bench,
+its dark and its registration are left as they were. It needs PyQt5 and pyqtgraph.
+
 On the bench, the contrast comes from a PSF taken without the focal mask (`bench.set_peak`). Its
 center may saturate: the PSF of Morisot is fitted around it. Without this image, the peak is deduced
 from the three sines of the registration, with an SLM that does what is asked (`slm_gain = 1` in
@@ -68,6 +72,7 @@ Units:
 | `morisot/cameras.py` | photon and read noise of the two cameras |
 | `morisot/control.py` | the state, the image, the ZELDA loop, the probes, EFC, iEFC, pair-wise probing |
 | `morisot/real_bench.py` | the real bench: SLM, source, science camera, ZELDA loop |
+| `morisot/align.py` | the live window to align by eye: `bench.align()` |
 | `morisot/registration.py` | where the star is on the camera and how the image is turned |
 | `morisot/figures.py` | the figures |
 | `morisot/quasi_static.py`, `dynamic.py` | NCPAs that evolve (need OOPAO) |
