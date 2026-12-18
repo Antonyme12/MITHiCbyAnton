@@ -101,8 +101,9 @@ def summary(imgs, states, names, zone_):
 def dark_holes(holes):
     """Plots the mean contrast of many dark holes against their outer radius.
 
-    holes: {(series, r_in, r_out): (contrast before EFC, contrast after)}.
+    holes: {(series, r_in, r_out): (contrast before EFC, contrast after, coherent light after)}.
     One plot per series, one colour per inner radius. Dashed: before EFC. Solid: after.
+    Dotted: the coherent part of what is left after EFC.
     """
     import matplotlib.pyplot as plt
 
@@ -119,11 +120,13 @@ def dark_holes(holes):
             outer_radii = sorted(r_out for s, r_in, r_out in holes if s == name and r_in == inner)
             before = [holes[(name, inner, outer)][0] for outer in outer_radii]
             after = [holes[(name, inner, outer)][1] for outer in outer_radii]
+            coherent = [holes[(name, inner, outer)][2] for outer in outer_radii]
             axis.semilogy(outer_radii, before, '--', color=f'C{k}')
             axis.semilogy(outer_radii, after, 'o-', color=f'C{k}', label=f'from {inner} λ/D')
+            axis.semilogy(outer_radii, coherent, ':', color=f'C{k}')
         axis.set(title=name, xlabel='outer radius of the dark hole (λ/D)', ylabel='mean contrast in the dark hole')
         axis.grid(alpha=0.3, which='both')
-        axis.legend(fontsize=8, title='dashed: before EFC')
+        axis.legend(fontsize=8, title='dashed: before EFC\ndotted: coherent light after')
     plt.show()
 
 
