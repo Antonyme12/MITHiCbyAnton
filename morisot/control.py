@@ -205,17 +205,12 @@ def _real_ncpa_compensation(bench, state, n_iter, gain, low_pass):
 
 
 # --------------------------------------------------------------------- EFC
-def control_modes(r_in=config.R_IN, r_out=config.R_OUT, margin=config.MODE_MARGIN, in_memory=True):
-    """The Fourier modes that put their speckles in the annulus, widened by `margin` c/p.
-
-    in_memory=False: an optics.FourierModes, the same modes computed when needed (large dark holes).
-    """
+def control_modes(r_in=config.R_IN, r_out=config.R_OUT, margin=config.MODE_MARGIN):
+    """The Fourier modes that put their speckles in the annulus, widened by `margin` c/p."""
     # IWA = 3 λ/D
     # OWA: none in practice
     # the margin is there because a speckle is spread out: a speckle close to r_out
     # would not be fully corrected without it
-    if not in_memory:
-        return optics.FourierModes(r_in - margin, r_out + margin)
     modes, _ = optics.fourier_modes(r_in - margin, r_out + margin)
     return modes  # an array of modes
 
@@ -224,8 +219,6 @@ def _add(command, coefficients, modes):
     # take the current command of the SLM (for example the best flat) and add the Fourier modes
     # with their coefficients
     """The command plus Σ coefficients_k · mode_k."""
-    if isinstance(modes, optics.FourierModes):                  # not in memory: added one by one
-        return command + modes.combine(coefficients)
     return command + np.tensordot(coefficients, modes, axes=1)
 
 
@@ -375,37 +368,6 @@ def probes(r_in=config.R_IN, r_out=config.R_OUT, side=+1, rms_nm=2.0, axis='x'):
     return outputs if axis == 'x' else outputs.transpose(0, 2, 1)
 
 
-def random_probes(r_in, r_out, rms_nm=10.0, seed=0, n=config.N_PUP):
-    """Two probes that light up the whole annulus r_in ≤ r < r_out λ/D evenly, for large dark holes.
-
-    A sinc probe of a large zone is a narrow peak at the centre of the pupil, tens of times its
-    rms: far from linear. These are spread over the pupil: every frequency of the annulus with
-    the same amplitude and a random phase φ, cos(2π f·x + φ) for the first probe and
-    sin(2π f·x + φ) for the second, so that in each pixel the two are in quadrature, like the
-    cos and sin carriers of `probes`. Each is rms_nm on the pupil, zero mean.
-    """
-    pup = optics.pupil(n)
-    inside = pup > 0
-    rng = np.random.default_rng(seed)
-    # 1. the spectrum: 1 and a random phase at each integer frequency of the annulus, on the half plane fy > 0
-    spectrum = np.zeros((n, n), complex)
-    bound = int(np.ceil(r_out))
-    for fx in range(-bound, bound + 1):
-        for fy in range(0, bound + 1):
-            if fy == 0 and fx <= 0:                             # (fx, fy) and (−fx, −fy) light up the same two points
-                continue
-            if not r_in <= np.hypot(fx, fy) < r_out:
-                continue
-            spectrum[fy % n, fx % n] = np.exp(2j * np.pi * rng.random())
-    # 2. back in the pupil: the real part is the first probe, the imaginary part the second
-    both = np.fft.ifft2(spectrum)
-    outputs = []
-    for opd_map in (both.real, both.imag):
-        opd_map = opd_map - opd_map[inside].mean()
-        outputs.append(opd_map / opd_map[inside].std() * rms_nm * pup)
-    return np.array(outputs)
-
-
 def full_probes(r_in=1.0, r_out=9.0, rms_nm=4.0):
     """The four probes of the bench session of 20/11/2026 (file probes_full_10ld_4nm.npy).
 
@@ -526,7 +488,7 @@ def estimate_field_pwp(bench, state, command, probes_, zone_, model_bench=config
 
 
 def real_efc(bench, state, matrix, modes, zone_, probes_, model_bench=config.Bench(), alpha=1e-2,
-             gain=config.EFC_GAIN, n_iter=10, noise=None, plot=False, model_static=None, inverse=None):
+             gain=config.EFC_GAIN, n_iter=10, noise=None, plot=False, model_static=None):
     """EFC as on the bench: the field estimated by pair-wise probing, the Jacobian of the model.
 
     matrix: the Jacobian, to compute on the model (for example `efc_jacobian(model_bench, model_state, ...)`).
@@ -536,11 +498,8 @@ def real_efc(bench, state, matrix, modes, zone_, probes_, model_bench=config.Ben
     `dig_iefc` (no model).
     model_static: see `estimate_field_pwp`; the Jacobian must then be computed around the same static.
     plot: True saves the iterations as a gif in results/dig_real_efc.gif, a path saves it there.
-    inverse: `reconstructor(matrix, alpha)` already computed, for example on another computer;
-    matrix and alpha are then not used (matrix can be None).
     """
-    if inverse is None:
-        inverse = reconstructor(matrix, alpha)
+    inverse = reconstructor(matrix, alpha)
 
     def measure(command):
         field = estimate_field_pwp(bench, state, command, probes_, zone_, model_bench, noise, model_static=model_static)

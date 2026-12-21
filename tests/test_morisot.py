@@ -161,46 +161,6 @@ def test_offset_focal_mask_equals_moved_mask():
 
 
 # ------------------------------------------------------------------ control
-def test_modes_not_in_memory_are_the_same():
-    """The modes computed when needed are those of the array, in the same order, and add up the same way."""
-    stored = control.control_modes(r_in=3, r_out=5)
-    computed = control.control_modes(r_in=3, r_out=5, in_memory=False)
-    assert len(computed) == len(stored)
-    assert all(np.array_equal(a, b) for a, b in zip(computed, stored))
-    coefficients = np.random.default_rng(0).normal(size=len(stored))
-    command = np.zeros((config.N_PUP,) * 2)
-    assert np.allclose(control._add(command, coefficients, computed), control._add(command, coefficients, stored),
-                       atol=1e-12)
-
-
-def test_real_efc_with_an_inverse_made_before_is_the_same():
-    """Giving real_efc the inverse computed before (on another computer) changes nothing."""
-    bench, zone = config.Bench(), coronagraph.zone()
-    state = control.State(static=_screen(4.0), command=np.zeros((config.N_PUP,) * 2), science=np.zeros((config.N_PUP,) * 2))
-    modes = control.control_modes()
-    probes_ = control.probes(rms_nm=5)
-    matrix = control.efc_jacobian(bench, control.flat_state(), modes, zone)
-    one = control.real_efc(bench, state, matrix, modes, zone, probes_, n_iter=2)
-    other = control.real_efc(bench, state, None, modes, zone, probes_, n_iter=2, inverse=control.reconstructor(matrix, 1e-2))
-    assert np.array_equal(one.command, other.command)
-
-
-def test_random_probes_light_up_the_annulus_in_quadrature():
-    """Each probe is rms_nm; its light falls in the annulus, not outside; in each pixel the two are nearly in quadrature."""
-    probes_ = control.random_probes(3, 12, rms_nm=5)
-    inside_pupil = optics.pupil() > 0
-    assert np.allclose([probe[inside_pupil].std() for probe in probes_], 5)
-    u, v = coronagraph.focal_coordinates()
-    r = np.hypot(u, v)
-    annulus, beyond = (r > 4) & (r < 11), r > 13.5
-    fields = [coronagraph.field(probe) - coronagraph.field(-probe) for probe in probes_]     # twice the field of each probe
-    for field in fields:
-        assert np.mean(np.abs(field[annulus]) ** 2) > 30 * np.mean(np.abs(field[beyond]) ** 2)
-    first, second = fields[0][annulus], fields[1][annulus]
-    cosine = np.abs(np.real(first * np.conj(second))) / (np.abs(first) * np.abs(second))
-    assert np.median(cosine) < 0.4
-
-
 @pytest.mark.parametrize('step_nm, tolerance', [(2.0, 1e-3), (0.2, 1e-5)])
 def test_jacobian_equals_exact_derivative(step_nm, tolerance):
     """The centred difference returns the exact derivative of the field, with an error in step².

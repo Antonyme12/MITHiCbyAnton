@@ -17,7 +17,6 @@ Morisot runs on any computer.
     bench.set_peak(psf, psf_dark, exposure_ms=1)    # the PSF taken without the focal mask, if there is one
     zone = bench.clean_zone(coronagraph.zone())     # the dark hole, without the pixels that saturate
     img = control.image(bench, state)               # contrast, on the grid of Morisot
-    far = bench.whole_sensor(state.command, 5000)   # the whole sensor in contrast, at 5 s: how far light is seen
     bench.save('image', image=img)                  # in the folder of the day
     bench.align()                                   # the live window, to align by eye, at any time
     bench.close()                                   # always, at the end
@@ -28,7 +27,7 @@ here (in mithic, the first call to control.corono takes the mask out of the beam
 """
 import sys
 import time
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import datetime
 
 import numpy as np
@@ -41,24 +40,6 @@ def sine(fx, fy, amplitude_nm):
     """A sine of (fx, fy) cycles across the pupil, in nm; its spots fall at ±(fx, fy) λ/D."""
     x, y = optics.coordinates()                                 # in pupil diameters
     return amplitude_nm * np.sin(2 * np.pi * (fx * x + fy * y)) * optics.pupil()
-
-
-@dataclass
-class Sensor:
-    """The whole sensor for one command (RealBench.whole_sensor). The arrays have the size of the sensor.
-
-    image      : contrast, the mean of two images; NaN where a frame saturates
-    difference : the first image minus the second, in contrast: their noise
-    u, v       : where each pixel is, in λ/D from the star
-    scale      : px per λ/D
-    exposure_ms: the exposure of one frame
-    """
-    image: np.ndarray
-    difference: np.ndarray
-    u: np.ndarray
-    v: np.ndarray
-    scale: float
-    exposure_ms: int
 
 
 class RealBench:
@@ -180,38 +161,6 @@ class RealBench:
         contrast[saturated] = np.nan
         # 4. on the grid of Morisot
         return registration.to_twin_grid(contrast, self.registration, self.window)
-
-    def whole_sensor(self, command_nm, exposure_ms, n_average=4):
-        """The whole sensor for a command of the SLM, in contrast: how far from the star light is seen.
-
-        Two images of n_average frames, then their dark (source off), all at exposure_ms. The core of
-        the star saturates: those pixels are NaN. The window, the exposure and the dark of the bench
-        come back afterwards. The SLM stays on the command.
-        Returns a Sensor.
-        """
-        # 1. what must have been measured before, and what comes back afterwards
-        if self.registration is None:
-            raise RuntimeError('No registration: run bench.register(state.command) first.')
-        window, exposure, dark = self.window, self.exposure_ms, self.dark
-        # 2. the whole sensor, at the long exposure: two images, then the dark
-        try:
-            whole = self.set_window()
-            self.set_exposure(exposure_ms)
-            self.send_command(command_nm)
-            first, saturated_first = self._acquire(n_average)
-            second, saturated_second = self._acquire(n_average)
-            dark_whole = self.take_dark(n_average)
-        finally:
-            self.set_window((window[0] + window[2] / 2, window[1] + window[3] / 2), size=window[2])
-            self.set_exposure(exposure)
-            self.dark = dark
-        # 3. from ADU to contrast; the difference of the two images is their noise
-        peak = self.peak_per_ms * exposure_ms                   # the peak of the PSF at this exposure, in ADU
-        image = ((first + second) / 2 - dark_whole) / peak
-        image[saturated_first | saturated_second] = np.nan
-        u, v = registration.sensor_ld(self.registration, whole)
-        return Sensor(image=image, difference=(first - second) / peak, u=u, v=v,
-                      scale=self.registration.scale, exposure_ms=int(exposure_ms))
 
     def clean_zone(self, zone_, limit=0.5):
         """The dark hole without its pixels that are too bright for this exposure.

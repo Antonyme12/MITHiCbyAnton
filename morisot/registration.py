@@ -14,7 +14,6 @@ It works with the focal mask in place.
     spots, peaks = two_spots(image_with_the_sine - image_without)
     reg = from_sines(spots_x, spots_y, spots_diagonal, frequency=10, diagonal=7)
     on_grid = to_twin_grid(image, reg, window)       # the camera image on the grid of Morisot
-    u, v = sensor_ld(reg, window)                    # or each pixel of the window, in λ/D from the star
 
 The half-turn is not measured: two spots look the same after a rotation of 180°. It does not
 change a dark hole, as long as the same registration is used for the matrix and for the loop.
@@ -143,18 +142,3 @@ def to_twin_grid(image, registration, window):
     x = x - window[0]                                           # in px of the window
     y = y - window[1]
     return map_coordinates(np.asarray(image, dtype=float), [y, x], order=1, mode='constant', cval=np.nan)
-
-
-def sensor_ld(registration, window):
-    """Where each pixel of a camera window is, seen from the star: (u, v) in λ/D, two arrays of the window's size.
-
-    window: (x, y, width, height), the window of the camera on the sensor.
-    The other way round from to_twin_grid: the matrix of the registration is inverted.
-    """
-    rows, columns = np.mgrid[window[1]:window[1] + window[3], window[0]:window[0] + window[2]]   # px of the sensor
-    dx = columns - registration.center[0]                       # from the star, in px
-    dy = rows - registration.center[1]
-    inverse = np.linalg.inv(registration.matrix)                # from px to λ/D
-    u = inverse[0, 0] * dx + inverse[0, 1] * dy
-    v = inverse[1, 0] * dx + inverse[1, 1] * dy
-    return u, v

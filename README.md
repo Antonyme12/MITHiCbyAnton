@@ -34,11 +34,6 @@ in VS Code and run the notebooks from it.
   split in four because the coronagraph drifts. 1 and 2: from the best flat; 3 and 4: from the best flat + the 40 nm of `mithic_efc_ncpa`.
 - `mithic_efc_ncpa.ipynb` runs on the bench PC: 40 nm rms added to the best flat (f^-2.5, no piston, tip or tilt),
   then four EFC dark holes from 3 λ/D, in the twin and on the bench.
-- `biggest_dh.ipynb` runs on the bench PC: the whole sensor at 5 s, with the best flat and with 60 nm rms from 20 to 100 c/p,
-  to see how far from the star light is seen.
-- `biggest_dh_efc.ipynb` runs on the bench PC: from the same 60 nm, one EFC dark hole from 3 to 50 λ/D on the side +v,
-  the twin at 2 px per λ/D (`config_biggest.ini`). The inverse of its Jacobian is made before, on the Mac, by
-  `python biggest_dh_inverse.py`, then copied to `data/` on the bench PC.
 
 ## Simulation or bench
 

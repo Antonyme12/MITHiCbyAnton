@@ -75,52 +75,6 @@ def _draw_profiles(axis, imgs, names, zone_, side):
     axis.grid(alpha=0.3, which='both')
 
 
-def whole_sensor(sensors, names, limits=(-8, -3), step_ld=2.0):
-    """The whole sensor, one image per command (RealBench.whole_sensor), and how far from the star light is seen.
-
-    Top: each image on the sensor, with circles at 25, 50, 75 and 100 λ/D from the star.
-    Bottom: in rings of step_ld, the median contrast (solid) and the noise of one (λ/D)² (dashed),
-    read on the difference of the two images (the noise of the dark is not in it). Light is seen
-    where the solid line is above the dashed one.
-    """
-    import matplotlib.pyplot as plt
-
-    figure = plt.figure(figsize=(6 * len(sensors), 9))
-    grid = figure.add_gridspec(2, len(sensors), height_ratios=[1.1, 1])
-    profile_axis = figure.add_subplot(grid[1, :])
-    image_axes = []
-    for k, (sensor, name) in enumerate(zip(sensors, names)):
-        r = np.hypot(sensor.u, sensor.v)                                 # λ/D from the star, for each pixel
-        # 1. the image, with the circles
-        axis = figure.add_subplot(grid[0, k])
-        shown = axis.imshow(np.log10(np.clip(sensor.image, 10.0 ** limits[0], None)), origin='lower', cmap='inferno',
-                            vmin=limits[0], vmax=limits[1])
-        circles = axis.contour(r, levels=[25, 50, 75, 100], colors='white', linewidths=0.6)
-        axis.clabel(circles, fmt='%d λ/D', fontsize=7)
-        axis.set(title=f'{name}, {sensor.exposure_ms} ms', xlabel='sensor px', ylabel='sensor px')
-        image_axes.append(axis)
-        # 2. ring by ring: the median contrast, and the noise of one (λ/D)²
-        radii, levels, noises = [], [], []
-        edges = np.arange(0, r.max() + step_ld, step_ld)
-        for inner, outer in zip(edges[:-1], edges[1:]):
-            ring = (r >= inner) & (r < outer) & np.isfinite(sensor.image)
-            if ring.sum() < 100:                                         # too few pixels of this ring on the sensor
-                continue
-            difference = sensor.difference[ring]
-            spread = 1.4826 * np.median(np.abs(difference - np.median(difference)))     # its std, without the outliers
-            radii.append((inner + outer) / 2)
-            levels.append(np.median(sensor.image[ring]))
-            noises.append(spread / 2 / sensor.scale)                     # the mean of the two images, over scale² px
-        line, = profile_axis.semilogy(radii, levels, label=name)
-        profile_axis.semilogy(radii, noises, '--', color=line.get_color())
-    figure.colorbar(shown, ax=image_axes, label='log10 contrast')
-    profile_axis.set(xlabel='distance to the star (λ/D)', ylabel='contrast',
-                     title='solid: median contrast of the ring; dashed: noise of one (λ/D)²')
-    profile_axis.grid(alpha=0.3, which='both')
-    profile_axis.legend()
-    plt.show()
-
-
 def summary(imgs, states, names, zone_):
     """Every technique on one page. Same order and same colour in the two plots.
 
