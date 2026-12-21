@@ -32,6 +32,8 @@ in VS Code and run the notebooks from it.
 - `tutorial.ipynb` runs on the bench PC: the twin and the real bench, side by side.
 - `efc_campaign_1.ipynb` to `efc_campaign_4.ipynb` run on the bench PC: one EFC dark hole after the other, from 3-6 to 6-14 λ/D,
   split in four because the coronagraph drifts. 1 and 2: from the best flat; 3 and 4: from the best flat + the 40 nm of `mithic_efc_ncpa`.
+- `efc_campaign_5.ipynb` runs on the bench PC: from the best flat + the same 40 nm, four dark holes from 5-14 to 5-25 λ/D,
+  with `config_25.ini` (the image of the twin out to 28 λ/D, at 4 px per λ/D).
 - `mithic_efc_ncpa.ipynb` runs on the bench PC: 40 nm rms added to the best flat (f^-2.5, no piston, tip or tilt),
   then four EFC dark holes from 3 λ/D, in the twin and on the bench.
 

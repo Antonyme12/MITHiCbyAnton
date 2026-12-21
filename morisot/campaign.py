@@ -38,7 +38,8 @@ class Campaign:
         after = control.image(bench, efc)
 
         # 4. what is left: coherent and incoherent light, by pair-wise probing over the whole image (9 images)
-        light = control.coherent_light(bench, efc, roi=(-15, 15, -15, 15), probes_=control.full_probes(r_out=14, rms_nm=3),
+        half = max(15, r_out + 1)                                        # λ/D: ±15, or wider for a dark hole beyond 14 λ/D
+        light = control.coherent_light(bench, efc, roi=(-half, half, -half, half), probes_=control.full_probes(r_out=half - 1, rms_nm=3),
                                        model_static=static)
 
         # 5. saved in its own file, then shown
