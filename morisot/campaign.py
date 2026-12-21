@@ -9,7 +9,7 @@ class Campaign:
 
     def __init__(self, simu, bench):
         self.simu = simu                                                 # the twin: it computes the Jacobian
-        self.bench = bench                                               # the real bench
+        self.bench = bench                                               # the real bench, or the twin itself
         self.holes = {}                                                  # (series, r_in, r_out): the contrast before, after, and its coherent part
 
     def dark_hole(self, series, r_in, r_out, state, twin=None):
@@ -46,10 +46,11 @@ class Campaign:
         contrast_after = coronagraph.contrast(after, zone)
         coherent = np.nanmean(light.coherent[zone])
         incoherent = np.nanmean(light.incoherent[zone])
-        bench.save(f'efc_{series}_{r_in}-{r_out}', command=efc.command, before=before, image=after, zone=zone,
-                   curve=efc.curve('contrast'), r_in=r_in, r_out=r_out,
-                   E_real=light.E_real, E_imag=light.E_imag, coherent=light.coherent, incoherent=light.incoherent)
+        if control.is_real(bench):                                       # the twin saves nothing
+            bench.save(f'efc_{series}_{r_in}-{r_out}', command=efc.command, before=before, image=after, zone=zone,
+                       curve=efc.curve('contrast'), r_in=r_in, r_out=r_out,
+                       E_real=light.E_real, E_imag=light.E_imag, coherent=light.coherent, incoherent=light.incoherent)
         self.holes[(series, r_in, r_out)] = (contrast_before, contrast_after, coherent)
         figures.images([before, after, light.coherent, light.incoherent],
-                       [f'before: {contrast_before:.1e}', f'EFC {r_in}-{r_out} λ/D: {contrast_after:.1e}',
+                       [f'{series}, before: {contrast_before:.1e}', f'EFC {r_in}-{r_out} λ/D: {contrast_after:.1e}',
                         f'coherent: {coherent:.1e}', f'incoherent: {incoherent:.1e}'], zone, limits=(-6.5, -2.5))
