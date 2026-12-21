@@ -262,23 +262,69 @@ def fourier_modes(f_min, f_max, n=config.N_PUP):
     (fx, fy) and (−fx, −fy) give the same mode. Each is 1 nm rms on the
     pupil, zero mean. Returns (modes (n_modes, n, n), frequencies (n_modes, 2)).
     """
-    x, y = coordinates(n)
-    pup = pupil(n)
-    inside = pup > 0
+    listed = fourier_frequencies(f_min, f_max)
+    modes = [fourier_mode(fx, fy, kind, n) for fx, fy, kind in listed]
+    frequencies = [(fx, fy) for fx, fy, kind in listed]
+    return np.array(modes), np.array(frequencies, float)
+
+
+def fourier_frequencies(f_min, f_max):
+    """The modes of `fourier_modes`, in the same order, as a list of (fx, fy, 'cos' or 'sin')."""
     bound = int(np.ceil(f_max))
-    modes, frequencies = [], []
+    listed = []
     for fx in range(0, bound + 1):
         for fy in range(-bound, bound + 1):
             if fx == 0 and fy <= 0:
                 continue
             if not f_min <= np.hypot(fx, fy) <= f_max:
                 continue
-            argument = 2 * np.pi * (fx * x + fy * y)
-            for opd_map in (np.cos(argument), np.sin(argument)):
-                opd_map = opd_map - opd_map[inside].mean()
-                modes.append(opd_map / opd_map[inside].std() * pup)
-                frequencies.append((fx, fy))
-    return np.array(modes), np.array(frequencies, float)
+            listed.append((fx, fy, 'cos'))
+            listed.append((fx, fy, 'sin'))
+    return listed
+
+
+def fourier_mode(fx, fy, kind, n=config.N_PUP):
+    """One mode of `fourier_modes`: cos or sin(2π(fx·x + fy·y)), 1 nm rms on the pupil, zero mean."""
+    x, y = coordinates(n)
+    pup = pupil(n)
+    inside = pup > 0
+    argument = 2 * np.pi * (fx * x + fy * y)
+    opd_map = np.cos(argument) if kind == 'cos' else np.sin(argument)
+    opd_map = opd_map - opd_map[inside].mean()
+    return opd_map / opd_map[inside].std() * pup
+
+
+class FourierModes:
+    """The modes of `fourier_modes`, computed one at a time when they are needed instead of kept in memory.
+
+    For large dark holes: from 3 to 50 λ/D, 8 300 modes of 418 × 418 px would take 12 GB.
+    It is used like the array: len(modes), modes[k], `for mode in modes`. `combine` replaces
+    np.tensordot(coefficients, modes, axes=1).
+    """
+
+    def __init__(self, f_min, f_max, n=config.N_PUP):
+        self.listed = fourier_frequencies(f_min, f_max)         # (fx, fy, 'cos' or 'sin') of each mode
+        self.n = n
+
+    def __len__(self):
+        return len(self.listed)
+
+    def __getitem__(self, k):
+        fx, fy, kind = self.listed[k]
+        return fourier_mode(fx, fy, kind, self.n)
+
+    def __iter__(self):
+        for k in range(len(self)):
+            yield self[k]
+
+    def combine(self, coefficients):
+        """Σ coefficients_k · mode_k, a map in nm."""
+        if len(coefficients) != len(self):
+            raise ValueError(f'{len(coefficients)} coefficients for {len(self)} modes')
+        total = np.zeros((self.n, self.n))
+        for coefficient, mode in zip(coefficients, self):
+            total = total + coefficient * mode
+        return total
 
 
 #################### THE BEST WOULD BE TO TAKE THE PSD OF THE BENCH DIRECTLY AT THE END OF THE LOOP ###########

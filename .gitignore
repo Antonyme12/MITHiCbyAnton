@@ -14,3 +14,6 @@ results/
 # The personal settings of the editor and of the Mac
 .vscode/
 .DS_Store
+
+# The inverse of the Jacobian of biggest_dh_efc (1 GB): made on the Mac by biggest_dh_inverse.py
+data/biggest_dh_inverse.npz
