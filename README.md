@@ -30,7 +30,8 @@ in VS Code and run the notebooks from it.
 
 - `tutorial_onlysimu.ipynb` runs on any computer.
 - `tutorial.ipynb` runs on the bench PC: the twin and the real bench, side by side.
-- `tutorial_efc_pipeline.ipynb` runs on the bench PC: one EFC dark hole after the other, from 3-6 to 6-14 λ/D.
+- `efc_campaign_1.ipynb` to `efc_campaign_4.ipynb` run on the bench PC: one EFC dark hole after the other, from 3-6 to 6-14 λ/D,
+  split in four because the coronagraph drifts. 1 and 2: from the best flat; 3 and 4: from the SLM at zero.
 
 ## Simulation or bench
 
